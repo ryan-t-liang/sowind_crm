@@ -75,6 +75,7 @@ fs.mkdirSync(output, { recursive: true });
       await mobile.getByLabel('上传保修卡正面照片').setInputFiles(uploadFiles[1]);
       await mobile.getByLabel('上传保修卡反面照片').setInputFiles(uploadFiles[2]);
       await mobile.getByLabel('到期日期*').fill('2029-05-23');
+      await expectText(mobile.locator('.date-caption'), '2029年5月23日');
       await selectMobile(mobile, '选择售后原因*', '全面保养服务');
       await mobile.getByRole('textbox', { name: '留言和说明', exact: true }).fill('请检测走时并安排全面保养');
       await mobile.getByRole('textbox', { name: '专属服务套件寄送地址*', exact: true }).fill('上海市静安区南京西路100号101室');
@@ -303,6 +304,10 @@ fs.mkdirSync(output, { recursive: true });
 
       await mobile.locator('[data-sowind-language-toggle]').click();
       await expectText(mobile.locator('body'), 'Service Records');
+      const englishRecordsUrl = mobile.url();
+      await mobile.goto(mobileUrl + '#/apply/' + brand + 'AS1234567890', { waitUntil: 'networkidle' });
+      await expectText(mobile.locator('.date-caption'), 'May 23, 2029');
+      await mobile.goto(englishRecordsUrl, { waitUntil: 'networkidle' });
       await admin.getByRole('button', { name: 'Members', exact: true }).waitFor();
       assert.equal(await mobile.locator('html').getAttribute('lang'), 'en');
       await screenshot(mobile, brand.toLowerCase() + '-13-english-h5');

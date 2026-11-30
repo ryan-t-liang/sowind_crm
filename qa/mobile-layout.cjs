@@ -361,6 +361,7 @@ async function exerciseOverlays(page, brand, route, viewportName) {
   await page.getByLabel('上传保修卡正面照片').setInputFiles(uploadFiles[1]);
   await page.getByLabel('上传保修卡反面照片').setInputFiles(uploadFiles[2]);
   await page.getByLabel('到期日期*').fill('2029-05-23');
+  await page.locator('.date-caption').getByText('2029年5月23日', { exact: true }).waitFor();
   assert.equal(await page.locator('.application-photo img').count(), 3, `${prefix}: all three uploaded previews should render`);
   await assertDocumentFits(page, `${prefix}: filled application form`);
 
