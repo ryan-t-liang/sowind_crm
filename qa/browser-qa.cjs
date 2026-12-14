@@ -32,8 +32,10 @@ fs.mkdirSync(output, { recursive: true });
     path.resolve(__dirname, '../frontend/public/figma/current/9ee58.png'),
     path.resolve(__dirname, '../frontend/public/figma/current/6e200.png'),
   ];
-  const fiveMbImage = { name: 'limit-5mb.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024) };
-  const overFiveMbImage = { name: 'over-limit.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) };
+  const boundarySource = fs.readFileSync(uploadFiles[0]);
+  const paddedImage = size => Buffer.concat([boundarySource, Buffer.alloc(size - boundarySource.length)]);
+  const fiveMbImage = { name: 'limit-5mb.png', mimeType: 'image/png', buffer: paddedImage(5 * 1024 * 1024) };
+  const overFiveMbImage = { name: 'over-limit.png', mimeType: 'image/png', buffer: paddedImage(5 * 1024 * 1024 + 1) };
 
   for (const [brand, route] of [['GP', 'girard-perregaux'], ['UN', 'ulysse-nardin']]) {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -76,7 +78,6 @@ fs.mkdirSync(output, { recursive: true });
       await expectText(mobile.locator('[data-sonner-toast]'), '每张图片不能超过 5MB');
       await mobile.getByLabel('上传作品照片').setInputFiles(fiveMbImage);
       await mobile.locator('.application-photo img').first().waitFor();
-      await mobile.getByLabel('上传作品照片').setInputFiles(uploadFiles[0]);
       await mobile.getByRole('textbox', { name: '保修卡号*', exact: true }).fill(brand + '00QA1125CARD');
       await mobile.getByLabel('上传保修卡正面照片').setInputFiles(uploadFiles[1]);
       await mobile.getByLabel('上传保修卡反面照片').setInputFiles(uploadFiles[2]);
@@ -202,7 +203,6 @@ fs.mkdirSync(output, { recursive: true });
       await expectText(admin.locator('#serviceActionError'), '每张图片不能超过5MB');
       await admin.locator('#serviceReceivedImages').setInputFiles(fiveMbImage);
       await admin.locator('#serviceReceivedPreview img').waitFor();
-      await admin.locator('#serviceReceivedImages').setInputFiles(path.resolve(__dirname, '../frontend/public/figma/current/6e200.png'));
       await admin.getByRole('button', { name: '上传图片并确认收件', exact: true }).click();
       await expectAdminStatus(admin, '门店已收件，检测及报价中');
       await expectText(mobile.locator('.appointment-info'), '门店已收件，检测及报价中');

@@ -156,7 +156,24 @@
     if (files.length > 4) throw new Error("一次最多选择4张图片。");
     files.forEach(function (file) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("仅支持JPG、PNG和WebP图片。"); if (file.size > 5 * 1024 * 1024) throw new Error("每张图片不能超过5MB，请压缩后重试。"); });
     if (files.reduce(function (total, file) { return total + file.size; }, 0) > 20 * 1024 * 1024) throw new Error("图片合计不能超过20MB，请压缩后重试。");
-    return Promise.all(files.map(function (file) { return new Promise(function (resolve, reject) { var reader = new FileReader(); reader.onerror = function () { reject(new Error("图片读取失败，请重新选择。")); }; reader.onload = function () { resolve({ id: crypto.randomUUID(), name: file.name, dataUrl: reader.result }); }; reader.readAsDataURL(file); }); }));
+    return Promise.all(files.map(function (file) { return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), image = new Image();
+      image.onerror = function () { URL.revokeObjectURL(url); reject(new Error("图片读取失败，请重新选择。")); };
+      image.onload = function () {
+        try {
+          var limit = 1600, quality = 0.86, dataUrl = "";
+          do {
+            var scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight)), canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height); dataUrl = canvas.toDataURL("image/webp", quality);
+            limit = Math.round(limit * 0.8); quality = Math.max(0.68, quality - 0.06);
+          } while (dataUrl.length > 1200000 && limit >= 480);
+          resolve({ id: crypto.randomUUID(), name: file.name, dataUrl: dataUrl });
+        } catch (error) { reject(new Error("图片读取失败，请重新选择。")); }
+        finally { URL.revokeObjectURL(url); }
+      };
+      image.src = url;
+    }); }));
   }
   function advance(action) {
     clearError("serviceActionError");
