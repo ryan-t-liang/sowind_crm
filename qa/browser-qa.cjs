@@ -32,6 +32,8 @@ fs.mkdirSync(output, { recursive: true });
     path.resolve(__dirname, '../frontend/public/figma/current/9ee58.png'),
     path.resolve(__dirname, '../frontend/public/figma/current/6e200.png'),
   ];
+  const fiveMbImage = { name: 'limit-5mb.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024) };
+  const overFiveMbImage = { name: 'over-limit.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) };
 
   for (const [brand, route] of [['GP', 'girard-perregaux'], ['UN', 'ulysse-nardin']]) {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -70,6 +72,10 @@ fs.mkdirSync(output, { recursive: true });
       await mobile.getByRole('textbox', { name: '手机号*', exact: true }).fill('13800138001');
       await mobile.getByRole('textbox', { name: '作品型号*', exact: true }).fill(brand === 'GP' ? '81006-11-2010-1cm' : '2405-500-2A/3A');
       await mobile.getByRole('textbox', { name: '作品编号*', exact: true }).fill(brand + 'QA20261125');
+      await mobile.getByLabel('上传作品照片').setInputFiles(overFiveMbImage);
+      await expectText(mobile.locator('[data-sonner-toast]'), '每张图片不能超过 5MB');
+      await mobile.getByLabel('上传作品照片').setInputFiles(fiveMbImage);
+      await mobile.locator('.application-photo img').first().waitFor();
       await mobile.getByLabel('上传作品照片').setInputFiles(uploadFiles[0]);
       await mobile.getByRole('textbox', { name: '保修卡号*', exact: true }).fill(brand + '00QA1125CARD');
       await mobile.getByLabel('上传保修卡正面照片').setInputFiles(uploadFiles[1]);
@@ -163,7 +169,7 @@ fs.mkdirSync(output, { recursive: true });
       await expectText(admin.locator('#serviceCustomerFields'), brand + '00QA1125EDIT');
       await mobile.reload({ waitUntil: 'networkidle' });
       await expectText(mobile.locator('.appointment-info'), brand + '00QA1125EDIT');
-      check('New model, serial, application photos and warranty fields persist across H5 and admin editing');
+      check('New model, serial, application photos and warranty fields persist across H5 and admin editing; 5 MB image boundary is accepted and oversized images are rejected');
       await admin.getByRole('button', { name: '确认审核结果', exact: true }).click();
       await expectAdminStatus(admin, '已分配门店，跟进中');
       await admin.locator('#serviceKitTracking').fill('SF-KIT-' + brand + '-20261124');
@@ -192,6 +198,10 @@ fs.mkdirSync(output, { recursive: true });
       await admin.getByRole('button', { name: '上传图片并确认收件', exact: true }).click();
       await expectText(admin.locator('#serviceActionError'), '收件图片');
       await expectAdminStatus(admin, '作品已寄出，待门店签收');
+      await admin.locator('#serviceReceivedImages').setInputFiles(overFiveMbImage);
+      await expectText(admin.locator('#serviceActionError'), '每张图片不能超过5MB');
+      await admin.locator('#serviceReceivedImages').setInputFiles(fiveMbImage);
+      await admin.locator('#serviceReceivedPreview img').waitFor();
       await admin.locator('#serviceReceivedImages').setInputFiles(path.resolve(__dirname, '../frontend/public/figma/current/6e200.png'));
       await admin.getByRole('button', { name: '上传图片并确认收件', exact: true }).click();
       await expectAdminStatus(admin, '门店已收件，检测及报价中');

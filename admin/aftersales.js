@@ -105,7 +105,7 @@
     if (item.status === "assigned") return { description: "专属服务套件寄出后录入物流单号，客户可在工单记录中查看。", html: input("serviceKitTracking", "专属套件物流单号", "", 'placeholder="请输入快递单号"') + actionButton("send-kit", "确认寄出套件") };
     if (item.status === "kit_sent") return { description: "客户可在预约信息页填写寄出作品的快递单号；收到客户通知后，也可在此代录。", html: input("serviceInboundTracking", "客户寄出作品物流单号", "", 'placeholder="请输入客户提供的快递单号"') + actionButton("send-watch", "记录作品已发回") };
     if (item.status === "customer_sent") return { description: "核对客户寄出的作品和物流信息，上传收件凭证后确认收件。该图片会显示在“门店已收件，检测及报价中”节点。", html:
-      '<label><span class="field-label">作品收件图片</span><input class="control" id="serviceReceivedImages" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="scope-note">必传，最多4张，每张不超过600KB，合计不超过1.5MB。</small></label><div id="serviceReceivedPreview">' + imageGrid(item.receivedImages) + '</div>'
+      '<label><span class="field-label">作品收件图片</span><input class="control" id="serviceReceivedImages" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="scope-note">必传，最多4张，每张不超过5MB，合计不超过20MB。</small></label><div id="serviceReceivedPreview">' + imageGrid(item.receivedImages) + '</div>'
       + actionButton("receive", "上传图片并确认收件") };
     if (item.status === "received") return { description: "先录入报价并确认客户已付款，再根据检测结果选择订购零件或直接开始维修。", html:
       input("serviceQuote", "服务报价（元）", item.quoteAmount == null ? "" : item.quoteAmount, 'inputmode="decimal" placeholder="请输入报价金额"')
@@ -115,7 +115,7 @@
       actionButton("parts-arrived", "零件已到货，开始维修") };
     if (item.status === "repairing") return { description: "维修完成后填写客户可见的服务说明，并上传维修完成图片。该图片与收件图片独立保存。", html:
       '<label><span class="field-label">服务说明（客户可见）</span><textarea class="control" id="serviceNote" rows="4" placeholder="填写已完成的服务内容">' + esc(item.serviceNote === "—" ? "" : item.serviceNote) + '</textarea></label>'
-      + '<label><span class="field-label">维修完成图片</span><input class="control" id="serviceRepairImages" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="scope-note">必传，最多4张，每张不超过600KB，合计不超过1.5MB。该图片与收件图片分开保存。</small></label><div id="serviceRepairPreview">' + imageGrid(item.serviceImages) + '</div>'
+      + '<label><span class="field-label">维修完成图片</span><input class="control" id="serviceRepairImages" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="scope-note">必传，最多4张，每张不超过5MB，合计不超过20MB。该图片与收件图片分开保存。</small></label><div id="serviceRepairPreview">' + imageGrid(item.serviceImages) + '</div>'
       + actionButton("finish-repair", "提交维修结果") };
     if (item.status === "repair_completed") return { description: "作品维修已完成，录入寄回作品的快递单号。客户随后可在预约详情中确认签收。", html:
       (item.paymentConfirmed ? '' : '<label class="service-confirm-row"><input type="checkbox" id="serviceLegacyPaymentConfirmed"><span>已核实历史工单的报价与付款</span></label>')
@@ -154,8 +154,8 @@
   async function readImages(fileList) {
     var files = Array.from(fileList || []);
     if (files.length > 4) throw new Error("一次最多选择4张图片。");
-    files.forEach(function (file) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("仅支持JPG、PNG和WebP图片。"); if (file.size > 600 * 1024) throw new Error("每张图片不能超过600KB，请压缩后重试。"); });
-    if (files.reduce(function (total, file) { return total + file.size; }, 0) > 1499800) throw new Error("图片合计不能超过1.5MB，请压缩后重试。");
+    files.forEach(function (file) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("仅支持JPG、PNG和WebP图片。"); if (file.size > 5 * 1024 * 1024) throw new Error("每张图片不能超过5MB，请压缩后重试。"); });
+    if (files.reduce(function (total, file) { return total + file.size; }, 0) > 20 * 1024 * 1024) throw new Error("图片合计不能超过20MB，请压缩后重试。");
     return Promise.all(files.map(function (file) { return new Promise(function (resolve, reject) { var reader = new FileReader(); reader.onerror = function () { reject(new Error("图片读取失败，请重新选择。")); }; reader.onload = function () { resolve({ id: crypto.randomUUID(), name: file.name, dataUrl: reader.result }); }; reader.readAsDataURL(file); }); }));
   }
   function advance(action) {

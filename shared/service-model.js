@@ -52,11 +52,12 @@
   }
   function pictures(value) {
     if (!Array.isArray(value) || value.length > 6) fail('每个节点最多选择6张图片');
-    let size = 0;
     return value.map(item => {
       if (!item || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(item.dataUrl || '')) fail('请选择有效的 PNG、JPEG 或 WebP 图片');
-      size += item.dataUrl.length;
-      if (size > 2000000) fail('图片总大小过大，请压缩后重试（合计最多1.5MB）');
+      const payload = item.dataUrl.slice(item.dataUrl.indexOf(',') + 1);
+      const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+      const bytes = Math.floor(payload.length * 3 / 4) - padding;
+      if (bytes > 5 * 1024 * 1024) fail('每张图片不能超过5MB，请压缩后重试');
       return {id:clean(item.id)||uid(),name:clean(item.name)||'服务图片',dataUrl:item.dataUrl};
     });
   }
