@@ -1,10 +1,7 @@
 (function (root) {
   'use strict';
-  const KEY = 'sowind.aftersales.v6';
-  const PREVIOUS = 'sowind.aftersales.v5';
-  const OLDER = 'sowind.aftersales.v4';
-  const OLDEST = 'sowind.aftersales.v3';
-  const LEGACY = 'sowind.crm.v1.13.3.aftersales';
+  const KEY = 'sowind.aftersales.v7';
+  const STALE_KEYS = ['sowind.aftersales.v6','sowind.aftersales.v5','sowind.aftersales.v4','sowind.aftersales.v3','sowind.crm.v1.13.3.aftersales'];
   const EVENT = 'sowind:services-changed';
   const statusCatalog = {
     submitted: {label:'申请已提交，待专属顾问联系',labelEn:'Application submitted — awaiting advisor contact',tone:'pending',order:0},
@@ -168,7 +165,7 @@
     });
   }
   function write(items) {
-    try { root.localStorage.setItem(KEY,JSON.stringify({version:6,tickets:items})); }
+    try { root.localStorage.setItem(KEY,JSON.stringify({version:7,tickets:items})); }
     catch (_) { fail('无法保存工单：浏览器存储不可用或空间不足，请减少图片后重试'); }
     root.dispatchEvent(new Event(EVENT));
   }
@@ -177,19 +174,12 @@
     try {saved=root.localStorage.getItem(KEY);} catch (_) {fail('无法读取浏览器中的工单数据');}
     if(saved!=null){
       let parsed; try {parsed=JSON.parse(saved);} catch (_) {fail('工单数据损坏，请先备份浏览器数据后联系管理员');}
-      if(parsed.version!==6 || !Array.isArray(parsed.tickets)) fail('工单数据版本不兼容');
+      if(parsed.version!==7 || !Array.isArray(parsed.tickets)) fail('工单数据版本不兼容');
       return parsed.tickets;
     }
-    let previous=[];
-    try {const old=JSON.parse(root.localStorage.getItem(PREVIOUS));if(old&&old.version===5&&Array.isArray(old.tickets))previous=migrate(old.tickets);} catch (_) { /* Keep previous data untouched; initialize this version separately. */ }
-    let older=[];
-    try {const old=JSON.parse(root.localStorage.getItem(OLDER));if(old&&old.version===4&&Array.isArray(old.tickets))older=migrate(old.tickets);} catch (_) { /* Keep previous data untouched; initialize this version separately. */ }
-    let oldest=[];
-    try {const old=JSON.parse(root.localStorage.getItem(OLDEST));if(old&&old.version===3&&Array.isArray(old.tickets))oldest=migrate(old.tickets);} catch (_) { /* Keep previous data untouched; initialize this version separately. */ }
-    let legacy=[];
-    try {const old=JSON.parse(root.localStorage.getItem(LEGACY));if(Array.isArray(old))legacy=migrate(old);} catch (_) { /* Keep old data untouched; initialize this version separately. */ }
-    const items=previous.length?previous:older.length?older:oldest.length?oldest:legacy.length?legacy:seed();
-    for(const sample of seed())if(!items.some(t=>t.customerId===sample.customerId))items.push(sample);
+    try { STALE_KEYS.forEach(key=>typeof root.localStorage.removeItem==='function'?root.localStorage.removeItem(key):root.localStorage.setItem(key,'')); }
+    catch (_) { fail('无法清理旧工单缓存，请在浏览器设置中清理本站数据后重试'); }
+    const items=seed();
     write(items);return items;
   }
   function getTicket(id) {return clone(read().find(item=>item.id===id)||null);}
