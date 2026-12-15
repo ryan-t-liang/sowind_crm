@@ -80,9 +80,7 @@
     if (clean(item.warrantyExpiry) && !/^\d{4}-\d{2}-\d{2}$/.test(item.warrantyExpiry)) fail('请选择有效的保修到期日期');
   }
   function validateApplication(item) {
-    for (const [key,label] of [['warrantyCardNumber','保修卡号'],['warrantyExpiry','保修到期日期']]) if (!clean(item[key])) fail('请填写'+label);
     if (!item.timepiecePhoto) fail('请上传作品照片');
-    if (!item.warrantyCardFrontPhoto || !item.warrantyCardBackPhoto) fail('请上传保修卡正反面照片');
   }
   function statusLabel(status, locale='zh-CN') {
     const entry=statusCatalog[status];
@@ -169,6 +167,45 @@
     catch (_) { fail('无法保存工单：浏览器存储不可用或空间不足，请减少图片后重试'); }
     root.dispatchEvent(new Event(EVENT));
   }
+  async function compactStorage() {
+    const saved=root.localStorage.getItem(KEY);
+    if (!saved) return false;
+    const parsed=JSON.parse(saved);
+    if (parsed.version!==8 || !Array.isArray(parsed.tickets)) return false;
+    let changed=false;
+    async function compact(photo) {
+      if (!photo || !photo.dataUrl || photo.dataUrl.length<=240000) return photo;
+      const image=await new Promise((resolve,reject)=>{
+        const value=new root.Image();value.onload=()=>resolve(value);value.onerror=reject;value.src=photo.dataUrl;
+      });
+      let limit=1280,quality=.82,dataUrl='';
+      do {
+        const scale=Math.min(1,limit/Math.max(image.naturalWidth,image.naturalHeight));
+        const canvas=root.document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+        canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+        dataUrl=canvas.toDataURL('image/webp',quality);
+        if (!dataUrl.startsWith('data:image/webp;')) dataUrl=canvas.toDataURL('image/jpeg',quality);
+        limit=Math.round(limit*.78);quality=Math.max(.42,quality-.09);
+      } while (dataUrl.length>240000 && limit>=280);
+      if (dataUrl.length>=photo.dataUrl.length) return photo;
+      changed=true;return {...photo,dataUrl};
+    }
+    for (const item of parsed.tickets) {
+      for (const key of ['timepiecePhoto','warrantyCardFrontPhoto','warrantyCardBackPhoto']) {
+        try {item[key]=await compact(item[key]);} catch (_) { /* Keep unreadable legacy photos unchanged. */ }
+      }
+      for (const key of ['receivedImages','serviceImages']) {
+        if (!Array.isArray(item[key])) continue;
+        for (let index=0;index<item[key].length;index+=1) {
+          try {item[key][index]=await compact(item[key][index]);} catch (_) { /* Keep unreadable legacy photos unchanged. */ }
+        }
+      }
+    }
+    if (changed) write(parsed.tickets);
+    return changed;
+  }
   function read() {
     let saved;
     try {saved=root.localStorage.getItem(KEY);} catch (_) {fail('无法读取浏览器中的工单数据');}
@@ -245,5 +282,5 @@
     root.addEventListener('storage',storage);root.addEventListener(EVENT,fn);
     return ()=>{root.removeEventListener('storage',storage);root.removeEventListener(EVENT,fn);};
   }
-  root.SowindService=Object.freeze({getTickets,getTicket,createTicket,updateTicket,transition,subscribe,statusCatalog:clone(statusCatalog),statusLabel,message,reasons:[...reasons],canEdit,canCancel});
+  root.SowindService=Object.freeze({getTickets,getTicket,createTicket,updateTicket,transition,compactStorage,subscribe,statusCatalog:clone(statusCatalog),statusLabel,message,reasons:[...reasons],canEdit,canCancel});
 })(window);

@@ -356,10 +356,10 @@ async function exerciseOverlays(page, brand, route, viewportName) {
   await page.getByRole('textbox', { name: '作品型号*', exact: true }).fill(brand === 'GP' ? '81006-11-2010-1cm' : '2405-500-2A/3A');
   await page.getByRole('textbox', { name: '作品编号*', exact: true }).fill(`${brand}MOBILE20261125`);
   await page.getByLabel('上传作品照片').setInputFiles(uploadFiles[0]);
-  await page.getByRole('textbox', { name: '保修卡号*', exact: true }).fill(`${brand}MOBILEWARRANTY`);
+  await page.getByRole('textbox', { name: '保修卡号', exact: true }).fill(`${brand}MOBILEWARRANTY`);
   await page.getByLabel('上传保修卡正面照片').setInputFiles(uploadFiles[1]);
   await page.getByLabel('上传保修卡反面照片').setInputFiles(uploadFiles[2]);
-  await page.getByLabel('到期日期*').fill('2029-05-23');
+  await page.getByLabel('到期日期').fill('2029-05-23');
   await page.locator('.date-caption').getByText('2029年5月23日', { exact: true }).waitFor();
   assert.equal(await page.locator('.application-photo img').count(), 3, `${prefix}: all three uploaded previews should render`);
   await assertDocumentFits(page, `${prefix}: filled application form`);

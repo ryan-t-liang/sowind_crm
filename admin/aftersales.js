@@ -158,15 +158,17 @@
       image.onerror = function () { URL.revokeObjectURL(url); reject(new Error("图片读取失败，请重新选择。")); };
       image.onload = function () {
         try {
-          var limit = 1600, quality = 0.86, dataUrl = "";
+          var limit = 1280, quality = 0.82, dataUrl = "";
           do {
             var scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight)), canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
             canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height); dataUrl = canvas.toDataURL("image/webp", quality);
-            limit = Math.round(limit * 0.8); quality = Math.max(0.68, quality - 0.06);
-          } while (dataUrl.length > 1200000 && limit >= 480);
+            if (dataUrl.indexOf("data:image/webp;") !== 0) dataUrl = canvas.toDataURL("image/jpeg", quality);
+            limit = Math.round(limit * 0.78); quality = Math.max(0.42, quality - 0.09);
+          } while (dataUrl.length > 240000 && limit >= 280);
+          if (dataUrl.length > 240000) throw new Error("图片内容过于复杂，请换一张照片重试。");
           resolve({ id: crypto.randomUUID(), name: file.name, dataUrl: dataUrl });
-        } catch (error) { reject(new Error("图片读取失败，请重新选择。")); }
+        } catch (error) { reject(error instanceof Error ? error : new Error("图片读取失败，请重新选择。")); }
         finally { URL.revokeObjectURL(url); }
       };
       image.src = url;

@@ -31,7 +31,13 @@ const overFiveMb={id:'over-five-mb',name:'over.png',dataUrl:'data:image/png;base
 assert.equal(limitClient.updateTicket(limitTicket.id,{timepiecePhoto:exactFiveMb}).timepiecePhoto.dataUrl.length,exactFiveMb.dataUrl.length);
 assert.throws(()=>limitClient.updateTicket(limitTicket.id,{timepiecePhoto:overFiveMb}),/5MB/);
 const incompleteApplication={...template,id:undefined,timepiecePhoto:null,warrantyCardNumber:'',warrantyCardFrontPhoto:null,warrantyCardBackPhoto:null,warrantyExpiry:''};
-assert.throws(()=>front.createTicket(incompleteApplication),/保修卡号/);
+assert.throws(()=>front.createTicket(incompleteApplication),/作品照片/);
+const optionalWarranty=front.createTicket({...incompleteApplication,timepiecePhoto:template.timepiecePhoto,customerId:'optional-warranty'});
+assert.equal(optionalWarranty.warrantyCardNumber,'');
+assert.equal(optionalWarranty.warrantyExpiry,'');
+assert.equal(optionalWarranty.warrantyCardFrontPhoto,null);
+assert.equal(optionalWarranty.warrantyCardBackPhoto,null);
+assert.equal(admin.getTicket(optionalWarranty.id).warrantyExpiry,'');
 const ticket=front.createTicket({...template,id:undefined,customer:'林安 女士',lastName:'林',firstName:'安',salutation:'女士',phone:'13812345678',reason:'走时慢',kitAddress:'测试套件地址',returnAddress:'测试寄回地址'});
 assert.equal(admin.getTicket(ticket.id).customer,'林安 女士');
 assert.notEqual(ticket.id,template.id);

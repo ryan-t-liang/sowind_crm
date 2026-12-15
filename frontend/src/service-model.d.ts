@@ -12,6 +12,7 @@ interface Window {
     createTicket(input:Partial<ServiceTicket>):ServiceTicket;
     updateTicket(id:string,patch:Partial<ServiceTicket>,actor?:'admin'|'customer'):ServiceTicket;
     transition(id:string,action:string,data?:Record<string,unknown>,actor?:'admin'|'customer'):ServiceTicket;
+    compactStorage():Promise<boolean>;
     subscribe(fn:()=>void):()=>void;
     statusCatalog:Record<ServiceStatus,{label:string;labelEn:string;tone:string;order:number}>;
     statusLabel(status:ServiceStatus,locale?:string):string;
