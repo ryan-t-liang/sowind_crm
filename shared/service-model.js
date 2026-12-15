@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
-  const KEY = 'sowind.aftersales.v7';
+  const KEY = 'sowind.aftersales.v8';
+  const PREVIOUS = 'sowind.aftersales.v7';
   const STALE_KEYS = ['sowind.aftersales.v6','sowind.aftersales.v5','sowind.aftersales.v4','sowind.aftersales.v3','sowind.crm.v1.13.3.aftersales'];
   const EVENT = 'sowind:services-changed';
   const statusCatalog = {
@@ -12,7 +13,6 @@
     received: {label:'门店已收件，检测及报价中',labelEn:'Store received timepiece — inspection and quotation in progress',tone:'quote',order:5},
     parts_ordering: {label:'维修配件订购中',labelEn:'Repair parts on order',tone:'parts',order:6},
     repairing: {label:'维修中',labelEn:'Repair in progress',tone:'repairing',order:7},
-    repair_completed: {label:'维修完成，待寄回',labelEn:'Repair complete — awaiting return shipment',tone:'ready',order:8},
     return_sent: {label:'作品已寄回，待您签收',labelEn:'Timepiece returned — awaiting your receipt',tone:'active',order:9},
     completed: {label:'您已确认收货，服务完成',labelEn:'Receipt confirmed — service complete',tone:'complete',order:10},
     cancelled: {label:'售后服务已取消',labelEn:'After-sales service cancelled',tone:'cancelled',order:11}
@@ -102,7 +102,7 @@
         parts_ordering:'Your quotation and payment are confirmed. Required repair parts are being ordered. Service quotation: '+item.quote+'.',
         repairing:'Your quotation and payment are confirmed, and your timepiece is being repaired. Please contact '+englishStore+' if you have any questions. Service quotation: '+item.quote+'.',
         repair_completed:'The repair is complete and the boutique will arrange return shipment.'+(item.serviceNote?'\nService notes: '+item.serviceNote:'')+(item.quoteAmount!=null?'\nService quotation: '+item.quote:''),
-        return_sent:'Your timepiece has been returned to your appointment address. Tracking number: '+item.outboundTracking+'.',
+        return_sent:'Repair is complete. Your timepiece has been returned to your appointment address. Tracking number: '+item.outboundTracking+'.'+(item.serviceNote?'\nService notes: '+item.serviceNote:''),
         completed:'You have confirmed receipt of your timepiece. The after-sales service is complete.',
         rejected:'Your request was not approved: '+item.rejectionReason,
         cancelled:'Your after-sales service has been cancelled. '+(item.cancelReason||'')
@@ -118,7 +118,7 @@
       parts_ordering:'尊敬客户，您的服务报价及付款已确认。由于维修需要相关零件，门店正在为您订购，零件到货后将安排维修。服务报价：'+item.quote+'。',
       repairing:'尊敬客户，您的服务报价及付款已确认，作品正在维修中。维修过程预计需要一定时间，如有疑问可联系 '+store+'。服务报价：'+item.quote+'。',
       repair_completed:'尊敬客户，您的作品已完成维修，门店将按照预约信息中的地址安排寄回。'+(item.serviceNote?'\n服务说明：'+item.serviceNote:'')+(item.quoteAmount!=null?'\n服务报价：'+item.quote:''),
-      return_sent:'尊敬客户，您的作品已按照预约信息的地址寄回，快递单号：'+item.outboundTracking+'。感谢您的信赖。',
+      return_sent:'尊敬客户，您的作品已完成维修并按照预约信息的地址寄回，快递单号：'+item.outboundTracking+'。'+(item.serviceNote?'\n服务说明：'+item.serviceNote:'')+'感谢您的信赖。',
       completed:'您已确认收到作品，售后服务已完成。感谢您的信赖。',
       rejected:'您的申请未通过审核：'+item.rejectionReason,
       cancelled:'您的售后预约已取消。'+(item.cancelReason || '')
@@ -143,12 +143,12 @@
       return item;
     });
   }
-  const migratedStatus = status => status === 'payment' ? 'repair_completed' : status;
+  const migratedStatus = status => status === 'payment' || status === 'repair_completed' ? 'return_sent' : status;
   const oldStatusLabels = {received:'作品已收到，待售后',payment:'作品已完成售后，待付款'};
   function migrate(items) {
     const used = new Set();
     return items.filter(item=>item && statusCatalog[migratedStatus(item.status)] && ['GP','UN'].includes(item.brand)).map(old=>{
-      const status=migratedStatus(old.status);
+      const status=old.status==='repair_completed'&&!old.outboundTracking?'repairing':migratedStatus(old.status);
       const item={...newTicket(old),status,created:old.created,updated:old.updated,history:old.history||[],customerId:old.customerId||(old.customer==='梁桐 先生'?'demo-'+old.brand:'legacy-'+old.id),paymentConfirmed:old.paymentConfirmed===true};
       const oldId=clean(old.id), pattern=new RegExp('^'+item.brand+'AS\\d{10}$');
       item.id=pattern.test(oldId)&&!used.has(oldId)?oldId:nextTicketId(item.brand,used);used.add(item.id);
@@ -156,7 +156,7 @@
       item.quoteAmount=old.quoteAmount ?? (old.quote && old.quote!=='—' && Number.isFinite(numeric)?numeric:null);
       item.receivedImages=(old.receivedImages||[]).filter(v=>v && typeof v==='object' && v.dataUrl);
       item.serviceImages=(old.serviceImages||[]).filter(v=>v && typeof v==='object' && v.dataUrl);
-      item.history=item.history.map(h=>{
+      item.history=item.history.filter(h=>h.status!=='repair_completed'&&h.status!=='payment').map(h=>{
         const oldStatus=h.status||old.status,mapped=migratedStatus(oldStatus);
         const replaceTitle=!h.title||h.title===oldStatusLabels[oldStatus];
         return {...h,id:h.id||uid(),actor:h.actor||'admin',status:mapped,title:replaceTitle?statusCatalog[mapped].label:h.title};
@@ -165,7 +165,7 @@
     });
   }
   function write(items) {
-    try { root.localStorage.setItem(KEY,JSON.stringify({version:7,tickets:items})); }
+    try { root.localStorage.setItem(KEY,JSON.stringify({version:8,tickets:items})); }
     catch (_) { fail('无法保存工单：浏览器存储不可用或空间不足，请减少图片后重试'); }
     root.dispatchEvent(new Event(EVENT));
   }
@@ -174,9 +174,12 @@
     try {saved=root.localStorage.getItem(KEY);} catch (_) {fail('无法读取浏览器中的工单数据');}
     if(saved!=null){
       let parsed; try {parsed=JSON.parse(saved);} catch (_) {fail('工单数据损坏，请先备份浏览器数据后联系管理员');}
-      if(parsed.version!==7 || !Array.isArray(parsed.tickets)) fail('工单数据版本不兼容');
+      if(parsed.version!==8 || !Array.isArray(parsed.tickets)) fail('工单数据版本不兼容');
       return parsed.tickets;
     }
+    let previous=[];
+    try {const old=JSON.parse(root.localStorage.getItem(PREVIOUS));if(old&&old.version===7&&Array.isArray(old.tickets))previous=migrate(old.tickets);} catch (_) { /* Preserve current records when migration is unavailable. */ }
+    if(previous.length){try{root.localStorage.removeItem(PREVIOUS);}catch(_){}write(previous);return previous;}
     try { STALE_KEYS.forEach(key=>typeof root.localStorage.removeItem==='function'?root.localStorage.removeItem(key):root.localStorage.setItem(key,'')); }
     catch (_) { fail('无法清理旧工单缓存，请在浏览器设置中清理本站数据后重试'); }
     const items=seed();
@@ -209,7 +212,7 @@
   }
   function transition(id,action,data={},actor='admin') {
     const items=read(),item=items.find(t=>t.id===id);if(!item)fail('工单不存在');
-    const transitions={approve:['submitted','assigned'],reject:['submitted','rejected'],'send-kit':['assigned','kit_sent'],'send-watch':['kit_sent','customer_sent'],receive:['customer_sent','received'],'start-parts':['received','parts_ordering'],'start-repair':['received','repairing'],'parts-arrived':['parts_ordering','repairing'],'finish-repair':['repairing','repair_completed'],'return-watch':['repair_completed','return_sent'],complete:['return_sent','completed']};
+    const transitions={approve:['submitted','assigned'],reject:['submitted','rejected'],'send-kit':['assigned','kit_sent'],'send-watch':['kit_sent','customer_sent'],receive:['customer_sent','received'],'start-parts':['received','parts_ordering'],'start-repair':['received','repairing'],'parts-arrived':['parts_ordering','repairing'],'finish-repair':['repairing','return_sent'],complete:['return_sent','completed']};
     if(actor==='customer'&&!['send-watch','complete','cancel'].includes(action))fail('当前操作仅供管理员处理');
     if(action==='cancel'){if(!canCancel(item))fail('当前阶段无法取消预约，请联系负责门店');item.cancelReason=clean(data.cancelReason);item.status='cancelled';}
     else {
@@ -231,10 +234,7 @@
       if(action==='finish-repair'){
         item.serviceNote=clean(data.serviceNote);if(!item.serviceNote)fail('请填写服务说明');
         item.serviceImages=pictures(data.serviceImages||[]);if(!item.serviceImages.length)fail('请上传至少一张维修完成图片');
-      }
-      if(action==='return-watch'&&item.paymentConfirmed!==true){
-        if(data.paymentConfirmed!==true)fail('请确认客户已完成报价及付款');
-        item.paymentConfirmed=true;
+        const tracking=clean(data.outboundTracking);if(!/^[A-Za-z0-9-]{6,40}$/.test(tracking))fail('请输入6–40位有效快递单号（字母、数字或横线）');item.outboundTracking=tracking;
       }
       item.status=next[1];
     }

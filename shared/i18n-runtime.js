@@ -11,7 +11,6 @@
     "门店已收件，检测及报价中": "Store received timepiece — inspection and quotation in progress",
     "维修配件订购中": "Repair parts on order",
     "维修中": "Repair in progress",
-    "维修完成，待寄回": "Repair complete — awaiting return shipment",
     "作品已寄回，待您签收": "Timepiece returned — awaiting your receipt",
     "您已确认收货，服务完成": "Receipt confirmed — service complete",
     "售后服务已取消": "After-sales service cancelled",

@@ -125,7 +125,7 @@ fs.mkdirSync(output, { recursive: true });
       const newStatusLabels = [
         '申请已提交，待专属顾问联系', '申请未通过', '已分配门店，跟进中', '专属服务套件已寄出',
         '作品已寄出，待门店签收', '门店已收件，检测及报价中', '维修配件订购中', '维修中',
-        '维修完成，待寄回', '作品已寄回，待您签收', '您已确认收货，服务完成', '售后服务已取消',
+        '作品已寄回，待您签收', '您已确认收货，服务完成', '售后服务已取消',
       ];
       const statusOptions = await admin.locator('#serviceStatus option').allTextContents();
       assert.deepEqual(statusOptions.slice(1), newStatusLabels, 'Admin status filter should follow the approved 12-state order');
@@ -139,7 +139,7 @@ fs.mkdirSync(output, { recursive: true });
         const signature = [style.color, style.backgroundColor, style.borderColor].join('|');
         element.remove();
         return signature;
-      }), ['received', 'parts_ordering', 'repairing', 'repair_completed']);
+      }), ['received', 'parts_ordering', 'repairing', 'return_sent']);
       assert.equal(new Set(newStatusColors).size, 4, 'The four quote/payment/repair statuses should use distinct visual treatments');
       const filterLayout = await admin.locator('.service-filter-grid').evaluate(element => {
         const rects = Array.from(element.children).filter(child => !child.hidden).map(child => { const box = child.getBoundingClientRect(); return { left: box.left, right: box.right, top: box.top, bottom: box.bottom }; });
@@ -227,18 +227,21 @@ fs.mkdirSync(output, { recursive: true });
       }
       await expectAdminStatus(admin, '维修中');
       await expectText(mobile.locator('.appointment-info'), '维修中');
-      await admin.getByRole('button', { name: '提交维修结果', exact: true }).click();
+      await admin.getByRole('button', { name: '确认维修完成并寄回', exact: true }).click();
       await expectText(admin.locator('#serviceActionError'), '服务说明');
       await admin.locator('#serviceNote').fill('已完成机芯清洁、润滑与走时检测');
-      await admin.getByRole('button', { name: '提交维修结果', exact: true }).click();
+      await admin.getByRole('button', { name: '确认维修完成并寄回', exact: true }).click();
       await expectText(admin.locator('#serviceActionError'), '图片');
       await admin.locator('#serviceRepairImages').setInputFiles(path.resolve(__dirname, '../admin/sowind-sidebar-logo.webp'));
-      await admin.getByRole('button', { name: '提交维修结果', exact: true }).click();
-      await expectAdminStatus(admin, '维修完成，待寄回');
-      await expectText(mobile.locator('.appointment-info'), '维修完成，待寄回');
+      await admin.getByRole('button', { name: '确认维修完成并寄回', exact: true }).click();
+      await expectText(admin.locator('#serviceActionError'), '快递单号');
+      await admin.locator('#serviceOutboundTracking').fill('SF-OUT-' + brand + '-20261124');
+      await admin.getByRole('button', { name: '确认维修完成并寄回', exact: true }).click();
+      await expectAdminStatus(admin, '作品已寄回，待您签收');
+      await expectText(mobile.locator('.appointment-info'), '作品已寄回，待您签收');
       await mobile.getByRole('button', { name: '工单记录', exact: true }).click();
       await expectText(mobile.locator('.timeline-quote'), '3,200.5');
-      for (const status of ['门店已收件，检测及报价中', '维修中', '维修完成，待寄回']) {
+      for (const status of ['门店已收件，检测及报价中', '维修中', '作品已寄回，待您签收']) {
         assert.equal(await mobile.locator('.ticket-timeline li').filter({ hasText: status }).count(), 1, status + ' should appear exactly once in the customer timeline');
       }
       assert.equal(
@@ -247,7 +250,7 @@ fs.mkdirSync(output, { recursive: true });
         'Only the parts-ordering branch should show the optional parts status',
       );
       const receivedEvent = mobile.locator('.ticket-timeline li').filter({ hasText: '门店已收件，检测及报价中' }).first();
-      const repairCompletedEvent = mobile.locator('.ticket-timeline li').filter({ hasText: '维修完成，待寄回' }).first();
+      const repairCompletedEvent = mobile.locator('.ticket-timeline li').filter({ hasText: '作品已寄回，待您签收' }).first();
       const receivedImage = receivedEvent.locator('.timeline-images img').first();
       const repairImage = repairCompletedEvent.locator('.timeline-images img').first();
       await receivedImage.waitFor();
@@ -265,9 +268,6 @@ fs.mkdirSync(output, { recursive: true });
       await screenshot(mobile, brand.toLowerCase() + '-09-repair-timeline');
       await screenshot(admin, brand.toLowerCase() + '-10-admin-repair-completed');
 
-      await admin.locator('#serviceOutboundTracking').fill('SF-OUT-' + brand + '-20261124');
-      await admin.getByRole('button', { name: '录入物流并确认寄回', exact: true }).click();
-      await expectAdminStatus(admin, '作品已寄回，待您签收');
       await mobile.getByRole('button', { name: '我已收到作品', exact: true }).waitFor();
       await expectText(mobile.locator('.ticket-timeline'), 'SF-OUT-' + brand + '-20261124');
       await mobile.getByRole('button', { name: '我已收到作品', exact: true }).click();

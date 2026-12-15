@@ -7,7 +7,7 @@
     return;
   }
   var statuses = service.statusCatalog;
-  var requiredFlow = ["submitted", "assigned", "kit_sent", "customer_sent", "received", "repairing", "repair_completed", "return_sent", "completed"];
+  var requiredFlow = ["submitted", "assigned", "kit_sent", "customer_sent", "received", "repairing", "return_sent", "completed"];
   var role = "ADMIN", selectedId = null, editingVersion = null, editingId = null, renderedVersion = null;
   var imageCache = [], pendingEditReceivedImages = null, pendingEditServiceImages = null, pendingEditApplicationPhotos = {}, pendingReceivedImages = null, pendingRepairImages = null, imageReadVersion = 0, editImageReadVersion = 0, editImageReadPending = 0;
   var stores = ["上海南京西路形象店", "上海恒隆广场精品店", "北京国贸商城精品店", "深圳万象城精品店"];
@@ -60,7 +60,7 @@
   function renderMetrics() {
     var items = all().filter(inScope);
     $("serviceMetricTotal").textContent = items.length;
-    $("serviceMetricPending").textContent = items.filter(function (item) { return ["submitted", "received", "repair_completed"].includes(item.status); }).length;
+    $("serviceMetricPending").textContent = items.filter(function (item) { return ["submitted", "received"].includes(item.status); }).length;
     $("serviceMetricActive").textContent = items.filter(function (item) { return ["assigned", "kit_sent", "customer_sent", "parts_ordering", "repairing", "return_sent"].includes(item.status); }).length;
     $("serviceMetricComplete").textContent = items.filter(function (item) { return item.status === "completed"; }).length;
     $("serviceNavCount").textContent = all().length;
@@ -113,13 +113,10 @@
       + '<div class="service-action-choice">' + actionButton("start-parts", "确认付款并订零件") + actionButton("start-repair", "确认付款并开始维修") + '</div>' };
     if (item.status === "parts_ordering") return { description: "已确认报价与付款，正在等待订购零件。零件到货并核验无误后再开始维修。", html:
       actionButton("parts-arrived", "零件已到货，开始维修") };
-    if (item.status === "repairing") return { description: "维修完成后填写客户可见的服务说明，并上传维修完成图片。该图片与收件图片独立保存。", html:
+    if (item.status === "repairing") return { description: "维修完成并寄回作品后，填写服务说明、上传维修完成图片及录入寄回物流单号。", html:
       '<label><span class="field-label">服务说明（客户可见）</span><textarea class="control" id="serviceNote" rows="4" placeholder="填写已完成的服务内容">' + esc(item.serviceNote === "—" ? "" : item.serviceNote) + '</textarea></label>'
       + '<label><span class="field-label">维修完成图片</span><input class="control" id="serviceRepairImages" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="scope-note">必传，最多4张，每张不超过5MB，合计不超过20MB。该图片与收件图片分开保存。</small></label><div id="serviceRepairPreview">' + imageGrid(item.serviceImages) + '</div>'
-      + actionButton("finish-repair", "提交维修结果") };
-    if (item.status === "repair_completed") return { description: "作品维修已完成，录入寄回作品的快递单号。客户随后可在预约详情中确认签收。", html:
-      (item.paymentConfirmed ? '' : '<label class="service-confirm-row"><input type="checkbox" id="serviceLegacyPaymentConfirmed"><span>已核实历史工单的报价与付款</span></label>')
-      + input("serviceOutboundTracking", "作品寄回物流单号", "", 'placeholder="请输入快递单号"') + actionButton("return-watch", "录入物流并确认寄回") };
+      + input("serviceOutboundTracking", "作品寄回物流单号", "", 'placeholder="请输入快递单号"') + actionButton("finish-repair", "确认维修完成并寄回") };
     if (item.status === "return_sent") return { description: "客户可在预约详情确认收到作品；收到客户确认后，也可在此代为登记。", html: '<label class="service-confirm-row"><input type="checkbox" id="serviceReceiptConfirmed"><span>已与客户核实作品签收</span></label>' + actionButton("complete", "确认客户已签收") };
     return { description: item.status === "rejected" ? "申请已拒绝，原因已同步给客户。" : item.status === "cancelled" ? "客户已取消预约，工单记录已保留。" : "客户已签收作品，售后服务已完成。", html: '<button class="btn" disabled>' + (item.status === "completed" ? '服务已完成' : '工单已结束') + '</button>' };
   }
@@ -199,14 +196,9 @@
       else if (action === "finish-repair") {
         data.serviceNote = $("serviceNote").value.trim();
         data.serviceImages = pendingRepairImages === null ? item.serviceImages : pendingRepairImages;
+        data.outboundTracking = $("serviceOutboundTracking").value.trim();
         if (!data.serviceNote) throw new Error("请填写服务说明。");
         if (!data.serviceImages || !data.serviceImages.length) throw new Error("请上传至少一张维修完成图片。");
-      } else if (action === "return-watch") {
-        if (!item.paymentConfirmed) {
-          if (!$("serviceLegacyPaymentConfirmed").checked) throw new Error("请先核实历史工单的报价与付款。");
-          data.paymentConfirmed = true;
-        }
-        data.outboundTracking = $("serviceOutboundTracking").value.trim();
       } else if (action === "complete" && !$("serviceReceiptConfirmed").checked) throw new Error("请先与客户核实作品签收。");
       service.transition(item.id, apiAction, data, "admin");
       renderDetail(); renderMetrics(); toast("工单状态已更新");
@@ -242,7 +234,7 @@
       ["lastName", "customer", "phone", "reference", "serial", "warrantyCardNumber", "warrantyExpiry", "kitAddress", "returnAddress"].forEach(function (key) { if (!patch[key]) throw new Error("客户姓氏、联系电话、作品信息、保修信息及两个地址均不能为空。"); });
       if (role !== "ADMIN") patch.store = item.store;
       patch.quoteAmount = parseQuote($("editServiceQuote").value, false);
-      if (["parts_ordering", "repairing", "repair_completed", "return_sent", "completed"].includes(item.status) && patch.quoteAmount == null) throw new Error("已确认报价的工单需要保留服务报价。");
+      if (["parts_ordering", "repairing", "return_sent", "completed"].includes(item.status) && patch.quoteAmount == null) throw new Error("已确认报价的工单需要保留服务报价。");
       if (pendingEditReceivedImages !== null) patch.receivedImages = pendingEditReceivedImages;
       if (pendingEditServiceImages !== null) patch.serviceImages = pendingEditServiceImages;
       Object.keys(pendingEditApplicationPhotos).forEach(function (key) { patch[key] = pendingEditApplicationPhotos[key]; });

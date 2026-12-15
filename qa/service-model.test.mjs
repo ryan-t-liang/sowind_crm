@@ -10,7 +10,7 @@ const front=client(),admin=client();
 const expectedStatuses={
   submitted:'申请已提交，待专属顾问联系',rejected:'申请未通过',assigned:'已分配门店，跟进中',
   kit_sent:'专属服务套件已寄出',customer_sent:'作品已寄出，待门店签收',received:'门店已收件，检测及报价中',
-  parts_ordering:'维修配件订购中',repairing:'维修中',repair_completed:'维修完成，待寄回',
+  parts_ordering:'维修配件订购中',repairing:'维修中',
   return_sent:'作品已寄回，待您签收',completed:'您已确认收货，服务完成',cancelled:'售后服务已取消'
 };
 for(const [status,label] of Object.entries(expectedStatuses))assert.equal(front.statusLabel(status,'zh-CN'),label);
@@ -77,12 +77,12 @@ admin.transition(ticket.id,'parts-arrived');
 assert.equal(front.getTicket(ticket.id).status,'repairing');
 assert.throws(()=>admin.transition(ticket.id,'finish-repair',{serviceNote:'已完成检测',serviceImages:[]}),/维修完成图片/);
 assert.equal(front.getTicket(ticket.id).status,'repairing');
-admin.transition(ticket.id,'finish-repair',{serviceNote:'已完成抛光',serviceImages:[serviceImage]});
+assert.throws(()=>admin.transition(ticket.id,'finish-repair',{serviceNote:'已完成抛光',serviceImages:[serviceImage]}),/快递单号/);
+admin.transition(ticket.id,'finish-repair',{serviceNote:'已完成抛光',serviceImages:[serviceImage],outboundTracking:'SF1234567891236'});
 assert.equal(front.getTicket(ticket.id).serviceImages[0].dataUrl,serviceImage.dataUrl);
 assert.notEqual(front.getTicket(ticket.id).receivedImages[0].dataUrl,front.getTicket(ticket.id).serviceImages[0].dataUrl);
 assert.ok(front.getTicket(ticket.id).history.at(-1).note.includes('已完成抛光'));
-assert.equal(front.getTicket(ticket.id).status,'repair_completed');
-admin.transition(ticket.id,'return-watch',{outboundTracking:'SF1234567891236'});
+assert.equal(front.getTicket(ticket.id).status,'return_sent');
 front.transition(ticket.id,'complete',{},'customer');
 assert.equal(admin.getTicket(ticket.id).status,'completed');
 assert.ok(admin.getTicket(ticket.id).history.some(h=>h.note.includes('SF1234567891235')));
@@ -97,8 +97,8 @@ admin.transition(direct.id,'receive',{receivedImages:[receivedImage]});
 admin.transition(direct.id,'start-repair',{quoteAmount:1800,paymentConfirmed:true});
 assert.equal(front.getTicket(direct.id).status,'repairing');
 assert.ok(!front.getTicket(direct.id).history.some(item=>item.status==='parts_ordering'));
-admin.transition(direct.id,'finish-repair',{serviceNote:'无需订件，完成检测保养',serviceImages:[serviceImage]});
-assert.equal(front.getTicket(direct.id).status,'repair_completed');
+admin.transition(direct.id,'finish-repair',{serviceNote:'无需订件，完成检测保养',serviceImages:[serviceImage],outboundTracking:'SF2234567891236'});
+assert.equal(front.getTicket(direct.id).status,'return_sent');
 const cancelled=front.createTicket({...template,id:undefined});
 front.transition(cancelled.id,'cancel',{cancelReason:'调整计划'},'customer');
 assert.equal(admin.getTicket(cancelled.id).status,'cancelled');
@@ -120,7 +120,7 @@ const v4Client=client(v4Storage);
 assert.equal(v4Client.getTicket(oldReceived.id),null);
 assert.equal(v4Client.getTicket(oldPayment.id),null);
 assert.equal(v4Map.has('sowind.aftersales.v4'),false);
-assert.equal(JSON.parse(v4Map.get('sowind.aftersales.v7')).version,7);
+assert.equal(JSON.parse(v4Map.get('sowind.aftersales.v8')).version,8);
 assert.equal(v4Client.getTickets().length,2);
 const legacyMap=new Map([["sowind.aftersales.v3",JSON.stringify({version:3,tickets:[{...template,id:'GPAS17954938581097d2396',receivedImages:undefined}]})]]);
 const legacyStorage={getItem:key=>legacyMap.get(key)??null,setItem:(key,value)=>legacyMap.set(key,value),removeItem:key=>legacyMap.delete(key)};
@@ -132,5 +132,5 @@ const v5Map=new Map([["sowind.aftersales.v5",JSON.stringify({version:5,tickets:[
 const v5Client=client(v5Storage);
 assert.equal(v5Client.getTicket('UNAS3333333333'),null);
 assert.equal(v5Map.has('sowind.aftersales.v5'),false);
-assert.equal(JSON.parse(v5Map.get('sowind.aftersales.v7')).version,7);
+assert.equal(JSON.parse(v5Map.get('sowind.aftersales.v8')).version,8);
 console.log('PASS: bilingual status catalog, ticket IDs, one-time stale-cache reset, application and warranty fields, optional parts branch, prepaid repair flow, separate images, validation and storage failures');

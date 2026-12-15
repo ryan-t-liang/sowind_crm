@@ -310,9 +310,8 @@ async function advanceSeed(page, brand, actions) {
         service.transition(id, action, {
           serviceNote: '移动端弹层几何回归',
           serviceImages: [{ id: 'service-mobile', name: '售后完成图片.png', dataUrl: completedImage }],
+          outboundTracking: 'SF-OUT-MOBILE-01',
         }, 'admin');
-      } else if (action === 'return-watch') {
-        service.transition(id, action, { outboundTracking: 'SF-OUT-MOBILE-01' }, 'admin');
       }
     }
   }, { id: seedId(brand), actions, image: pixel, completedImage: repairPixel });
@@ -402,14 +401,14 @@ async function exerciseOverlays(page, brand, route, viewportName) {
     : ['send-watch', 'receive', 'start-repair', 'finish-repair'];
   await advanceSeed(page, brand, repairPath);
   await page.goto(`${mobileUrl}#/record/${seedId(brand)}`, { waitUntil: 'networkidle' });
-  await page.locator('.appointment-info').getByText('维修完成，待寄回', { exact: true }).waitFor();
+  await page.locator('.appointment-info').getByText('作品已寄回，待您签收', { exact: true }).waitFor();
   await page.getByRole('button', { name: '工单记录', exact: true }).click();
-  for (const status of ['门店已收件，检测及报价中', '维修中', '维修完成，待寄回']) {
+  for (const status of ['门店已收件，检测及报价中', '维修中', '作品已寄回，待您签收']) {
     assert.equal(await page.locator('.ticket-timeline li').filter({ hasText: status }).count(), 1, `${prefix}: timeline should contain ${status} exactly once`);
   }
   if (brand === 'UN') assert.equal(await page.locator('.ticket-timeline li').filter({ hasText: '维修配件订购中' }).count(), 1, `${prefix}: parts branch should be visible exactly once`);
   const receivedImage = page.locator('.ticket-timeline li').filter({ hasText: '门店已收件，检测及报价中' }).locator('.timeline-images img').first();
-  const repairImage = page.locator('.ticket-timeline li').filter({ hasText: '维修完成，待寄回' }).locator('.timeline-images img').first();
+  const repairImage = page.locator('.ticket-timeline li').filter({ hasText: '作品已寄回，待您签收' }).locator('.timeline-images img').first();
   await receivedImage.waitFor();
   await repairImage.waitFor();
   assert.notEqual(await receivedImage.getAttribute('src'), await repairImage.getAttribute('src'), `${prefix}: received and repair-completion images should be independent`);
@@ -420,7 +419,7 @@ async function exerciseOverlays(page, brand, route, viewportName) {
   await page.getByRole('button', { name: '返回', exact: true }).click();
 
   await page.locator('[data-sowind-language-toggle]').click();
-  await page.getByText('Repair complete — awaiting return shipment', { exact: true }).first().waitFor();
+  await page.getByText('Timepiece returned — awaiting your receipt', { exact: true }).first().waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en', `${prefix}: document language should switch to English`);
   await assertMultilineHeading(
     page.getByRole('heading', { name: 'Your after-sales service is booked', exact: true }),
@@ -430,9 +429,8 @@ async function exerciseOverlays(page, brand, route, viewportName) {
   assert.match(englishTicketNumber || '', new RegExp(`^${brand === 'GP' ? 'Girard-Perregaux' : 'Ulysse Nardin'} service order no\\.: ${brand}AS\\d{10}$`), `${prefix}: English ticket heading should be complete and brand-correct`);
   await assertDocumentFits(page, `${prefix}: English detail page`);
   await page.locator('[data-sowind-language-toggle]').click();
-  await page.getByText('维修完成，待寄回', { exact: true }).first().waitFor();
+  await page.getByText('作品已寄回，待您签收', { exact: true }).first().waitFor();
 
-  await advanceSeed(page, brand, ['return-watch']);
   await page.goto(`${mobileUrl}#/record/${seedId(brand)}`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: '我已收到作品', exact: true }).click();
   await page.getByRole('heading', { name: '签收确认', exact: true }).waitFor();

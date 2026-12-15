@@ -1,4 +1,4 @@
-type ServiceStatus = 'submitted'|'assigned'|'kit_sent'|'customer_sent'|'received'|'parts_ordering'|'repairing'|'repair_completed'|'return_sent'|'completed'|'rejected'|'cancelled';
+type ServiceStatus = 'submitted'|'assigned'|'kit_sent'|'customer_sent'|'received'|'parts_ordering'|'repairing'|'return_sent'|'completed'|'rejected'|'cancelled';
 type ServiceImage = {id:string;name:string;dataUrl:string};
 type ServiceHistory = {id:string;status:ServiceStatus;title:string;time:string;note:string;actor:string};
 interface ServiceTicket {
